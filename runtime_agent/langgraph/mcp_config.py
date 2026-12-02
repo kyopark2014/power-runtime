@@ -58,7 +58,7 @@ def get_agentcore_gateway_mcp_url(gateway_name: str, gateway_region: str) -> str
         or os.environ.get("agentcore_websearch_gateway_url")
         or ""
     ).strip()
-    if gateway_name == "gateway-websearch" and configured_url:
+    if gateway_name == "managed-agent" and configured_url:
         logger.info(f"Using configured AgentCore gateway URL for {gateway_name}")
         return configured_url.rstrip("/")
 
