@@ -95,7 +95,6 @@ _EXCLUDED_SNAPSHOT_DIRS = frozenset({
 })
 
 
-
 def set_user_artifacts(user_id: str | None) -> str:
     """Point ARTIFACTS_DIR at {SESSION_STORAGE_DIR}/{user_id}/artifacts."""
     global ARTIFACTS_DIR, USER_SKILLS_DIR
@@ -1171,13 +1170,6 @@ def _log_prompt_cache_usage(response: AIMessage) -> None:
             cache_read,
             cache_creation,
         )
-
-
-    human_indices = [i for i, msg in enumerate(messages) if isinstance(msg, HumanMessage)]
-    if len(human_indices) <= max_turns:
-        return messages
-
-    return messages[human_indices[-max_turns]:]
 
 
 def approx_tokens_for_message(msg) -> int:
