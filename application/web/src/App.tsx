@@ -420,6 +420,8 @@ export default function App() {
         return sortTasks([task, ...prev]);
       });
       skipNextMessageLoadRef.current = true;
+      // dispatchSend checks this ref right after we return, before the effect syncs it.
+      activeTaskIdRef.current = task.id;
       setActiveTaskId(task.id);
       return task.id;
     } catch (err) {
