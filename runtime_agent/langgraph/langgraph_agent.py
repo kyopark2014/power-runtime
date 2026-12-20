@@ -50,6 +50,9 @@ SKILLS_DIR = os.path.join(WORKING_DIR, "skills")
 # Per-user artifacts/skills under SESSION_STORAGE_DIR (set via set_user_workspace).
 ARTIFACTS_DIR = utils.get_user_artifacts_dir("default")
 USER_SKILLS_DIR = utils.get_user_skills_dir("default")
+# Active user for S3 keys (set via set_user_artifacts).
+CURRENT_USER_ID: str | None = None
+_ALLOWED_S3_PREFIXES = ("artifacts/", "images/", "docs/")
 
 # Fixed/per-user roots for bash ($SKILLS_DIR etc.). Per-skill paths use skill.SKILL_DIRS.
 os.environ["SKILLS_DIR"] = SKILLS_DIR
@@ -97,7 +100,8 @@ _EXCLUDED_SNAPSHOT_DIRS = frozenset({
 
 def set_user_artifacts(user_id: str | None) -> str:
     """Point ARTIFACTS_DIR at {SESSION_STORAGE_DIR}/{user_id}/artifacts."""
-    global ARTIFACTS_DIR, USER_SKILLS_DIR
+    global ARTIFACTS_DIR, CURRENT_USER_ID, USER_SKILLS_DIR
+    CURRENT_USER_ID = user_id
     artifacts_dir = utils.ensure_user_artifacts_dir(user_id)
     ARTIFACTS_DIR = artifacts_dir
     os.environ["ARTIFACTS_DIR"] = artifacts_dir
@@ -170,21 +174,80 @@ def _resolve_workdir_path(filepath: str) -> str:
     return os.path.join(WORKING_DIR, filepath)
 
 
+def _current_user_segment() -> str | None:
+    """Sanitized user_id segment for local/S3 paths, or None."""
+    return utils.sanitize_user_path_segment(CURRENT_USER_ID)
+
+
+def _strip_to_allowed_prefix(normalized: str) -> str:
+    """Drop leading junk before artifacts/|images/|docs/ (e.g. app/artifacts/x)."""
+    for prefix in _ALLOWED_S3_PREFIXES:
+        idx = normalized.find(prefix)
+        if idx != -1:
+            return normalized[idx:]
+    if normalized == "artifacts":
+        return "artifacts/"
+    return normalized
+
+
+def _s3_key_with_user(prefix: str, rest: str) -> str:
+    """Build an S3 key. Artifacts stay at ``{user}/artifacts/{rest}``."""
+    rest = (rest or "").lstrip("/")
+    user = _current_user_segment()
+    if prefix == "artifacts":
+        if user and (rest == user or rest.startswith(f"{user}/")):
+            rest = "" if rest == user else rest[len(user) + 1 :]
+        owner = user or "default"
+        return f"{owner}/artifacts/{rest}" if rest else f"{owner}/artifacts/"
+    if user:
+        if rest == user or rest.startswith(f"{user}/"):
+            return f"{prefix}/{rest}" if rest else f"{prefix}/{user}/"
+        return f"{prefix}/{user}/{rest}" if rest else f"{prefix}/{user}/"
+    return f"{prefix}/{rest}" if rest else f"{prefix}/"
+
+
 def _s3_key_for_upload(filepath: str, full_path: str) -> str:
-    """Map a local file onto an artifacts/|images/|docs/ S3 key when possible."""
-    normalized = filepath.replace("\\", "/").lstrip("./")
-    if normalized.startswith(("artifacts/", "images/", "docs/")):
-        return normalized
+    """Map a local file onto ``artifacts|images|docs/{user_id}/...`` S3 key."""
+    normalized = _strip_to_allowed_prefix(
+        filepath.replace("\\", "/").lstrip("./")
+    )
+
+    for prefix in ("artifacts", "images", "docs"):
+        head = f"{prefix}/"
+        if normalized.startswith(head) or normalized == prefix:
+            rest = "" if normalized == prefix else normalized[len(head) :]
+            return _s3_key_with_user(prefix, rest)
+
     try:
         artifacts_real = os.path.realpath(ARTIFACTS_DIR)
         full_real = os.path.realpath(full_path)
         if os.path.commonpath([full_real, artifacts_real]) == artifacts_real:
             rel = os.path.relpath(full_real, artifacts_real).replace("\\", "/")
-            return f"artifacts/{rel}" if rel != "." else "artifacts/"
+            return _s3_key_with_user("artifacts", "" if rel == "." else rel)
     except (OSError, ValueError):
         pass
-    return normalized.lstrip("/")
 
+    # Absolute path under SESSION_STORAGE_DIR/{user}/artifacts/...
+    try:
+        session_root = os.path.realpath(utils.SESSION_STORAGE_DIR)
+        full_real = os.path.realpath(full_path)
+        if os.path.commonpath([full_real, session_root]) == session_root:
+            rel = os.path.relpath(full_real, session_root).replace("\\", "/")
+            parts = rel.split("/")
+            # {user}/artifacts/{rest...}
+            if len(parts) >= 2 and parts[1] == "artifacts":
+                user_seg = parts[0]
+                rest = "/".join(parts[2:])
+                if user_seg:
+                    return (
+                        f"{user_seg}/artifacts/{rest}"
+                        if rest
+                        else f"{user_seg}/artifacts/"
+                    )
+    except (OSError, ValueError):
+        pass
+
+    return normalized.lstrip("/")
 
 def _working_dir_files_mtime_snapshot() -> dict:
     """Relative path -> mtime for files under WORKING_DIR (vendor/cache dirs excluded).
@@ -317,6 +380,31 @@ def _touched_artifact_paths(before: dict, after: dict) -> list:
     return sorted(touched)
 
 
+def _assert_key_owned_by_current_user(key: str) -> None:
+    """Reject an upload whose key user segment is not the payload user_id.
+
+    Keys are ``{user}/artifacts/...`` or ``artifacts|images|docs/{user}/...``.
+    The runtime role can write every user's prefix, so the check lives here:
+    a path under another user's directory (or no active user) must not publish.
+    """
+    import unicodedata
+
+    user = _current_user_segment()
+    if not user:
+        raise PermissionError("Upload rejected: no active user_id for this session.")
+    parts = [p for p in (key or "").split("/") if p]
+    if len(parts) >= 3 and parts[1] == "artifacts":
+        owner = parts[0]
+    elif len(parts) >= 2 and parts[0] in ("artifacts", "images", "docs"):
+        owner = parts[1]
+    else:
+        owner = None
+    if owner is None or unicodedata.normalize("NFC", owner) != unicodedata.normalize("NFC", user):
+        raise PermissionError(
+            "Upload rejected: S3 key does not belong to the current user."
+        )
+
+
 def _upload_file_to_project_s3(filepath: str, full_path: str | None = None) -> str:
     """Upload a local file to the project S3 bucket; return the object key.
 
@@ -333,6 +421,7 @@ def _upload_file_to_project_s3(filepath: str, full_path: str | None = None) -> s
         raise FileNotFoundError(f"File not found: {filepath} (resolved: {resolved})")
 
     key = _s3_key_for_upload(filepath, resolved)
+    _assert_key_owned_by_current_user(key)
     content_type = utils.get_contents_type(key)
     s3 = boto3.client("s3", region_name=config.get("region", "us-west-2"))
     with open(resolved, "rb") as f:
