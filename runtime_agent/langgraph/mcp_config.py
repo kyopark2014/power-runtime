@@ -88,9 +88,6 @@ def load_config(mcp_type):
         mcp_type = "trade_info"
     elif mcp_type == "weather":
         mcp_type = "korea_weather"
-    elif mcp_type == "image generation":
-        mcp_type = "image_generation"
-    
     if mcp_type == "aws_documentation":
         # Prefer preinstalled binary (pip / uv tool install) over uvx so
         # each agent init does not re-resolve and install 40+ packages.
@@ -183,22 +180,6 @@ def load_config(mcp_type):
             }
         }
     
-    elif mcp_type == "image_generation":
-        return {
-            "mcpServers": {
-                "imageGeneration": {
-                    "command": "python",
-                    "args": [
-                        f"{workingDir}/mcp_server_image_generation.py"
-                    ],
-                    "env": {
-                        "PYTHONPATH": workingDir,
-                        # AGENTCORE_USER_ID is injected at runtime in chat.create_agent()
-                    },
-                }
-            }
-        }
-
     elif mcp_type == "tavily":
         return {
             "mcpServers": {
