@@ -10,6 +10,7 @@ import uuid
 import base64
 import info 
 import utils
+import file_ref_guard
 import checkpoint_s3
 import bedrock_data_retention
 import langgraph_agent
@@ -1398,6 +1399,15 @@ def get_summary_of_uploaded_file(file_ref: str, prompt: str = "") -> str:
     Load-files paths under /mnt/workspace/{user}/upload/ are read from the
     session-storage mount, with an S3 API fallback when the mount lags.
     """
+    # Defence in depth: the web tier already validates files[], but the payload
+    # reaches this runtime directly too. Only the caller's own files are read.
+    if not file_ref_guard.is_owned_file_ref(file_ref, user_id):
+        logger.warning(
+            f"get_summary_of_uploaded_file: rejected foreign file ref for user={user_id!r}: "
+            f"{(file_ref or '')[:120]!r}"
+        )
+        return "접근할 수 없는 파일입니다. 본인이 업로드한 파일만 사용할 수 있습니다."
+
     file_name = _file_name_from_ref(file_ref)
     if not file_name:
         return "파일 이름을 확인할 수 없습니다."
