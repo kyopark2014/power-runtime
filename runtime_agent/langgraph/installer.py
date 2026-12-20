@@ -566,11 +566,20 @@ def create_bedrock_agentcore_policy(config):
                 "Resource": ["*"],
             },
             {
-                "Sid": "GetAndInvokeAgentRuntime",
+                # Read-only: the runtime must NOT invoke itself (tenant code could
+                # pass any user_id). Only the ECS task role invokes the runtime.
+                "Sid": "GetAgentRuntime",
                 "Effect": "Allow",
                 "Action": [
                     "bedrock-agentcore:GetAgentRuntime",
                     "bedrock-agentcore-control:GetAgentRuntime",
+                ],
+                "Resource": runtime_resource_arns,
+            },
+            {
+                "Sid": "DenySelfInvokeAgentRuntime",
+                "Effect": "Deny",
+                "Action": [
                     "bedrock-agentcore:InvokeAgentRuntime",
                     "bedrock-agentcore:InvokeAgentRuntimeWithWebResponse",
                 ],
