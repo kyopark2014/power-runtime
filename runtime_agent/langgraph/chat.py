@@ -575,7 +575,7 @@ def get_chat():
 
     logger.info(f"modelId: {modelId}, model_type: {model_type}, bedrock_region: {bedrock_region}")
 
-    if is_fable_model(modelId):
+    if bedrock_data_retention.requires_aws_review(modelId):
         bedrock_data_retention.ensure_fable_data_retention(
             modelId,
             bedrock_region=bedrock_region,
