@@ -24,8 +24,7 @@ RUN pip install python-docx openpyxl reportlab matplotlib pandas finance-datarea
 RUN pip install colorama rich
 
 # Skills that use docx-js / pptxgenjs / sharp via bash/node (local install for require())
-# mcp-server-fetch-typescript: preinstall so web_fetch MCP skips npx/npm cold start
-RUN npm install docx pptxgenjs sharp mcp-server-fetch-typescript
+RUN npm install docx pptxgenjs sharp
 ENV NODE_PATH=/app/node_modules
 ENV PATH="/app/node_modules/.bin:${PATH}"
 
