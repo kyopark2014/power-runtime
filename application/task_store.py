@@ -354,6 +354,15 @@ def _after_write(user_id: str | None = None) -> None:
     schedule_persist(user_id)
 
 
+def _normalize_task_mcp_servers(value: object) -> list[str]:
+    try:
+        from application import utils
+
+        return utils._normalize_mcp_list(value)
+    except Exception:
+        return [str(item) for item in (value or []) if str(item).strip()]
+
+
 def _row_to_task(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "id": row["id"],
@@ -362,7 +371,7 @@ def _row_to_task(row: sqlite3.Row) -> dict[str, Any]:
         "runtime_session_id": row["runtime_session_id"],
         "model_name": row["model_name"] or DEFAULT_MODEL,
         "skills": json.loads(row["skills_json"] or "[]"),
-        "mcp_servers": json.loads(row["mcp_servers_json"] or "[]"),
+        "mcp_servers": _normalize_task_mcp_servers(json.loads(row["mcp_servers_json"] or "[]")),
         "guardrail_enabled": bool(row["guardrail_enabled"]),
         "memory_enabled": bool(row["memory_enabled"]) if "memory_enabled" in row.keys() else True,
         "pinned": bool(row["pinned"]) if "pinned" in row.keys() else False,

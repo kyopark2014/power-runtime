@@ -314,6 +314,26 @@ def load_favorite_tools() -> dict[str, list[str]]:
     return favorites
 
 
+# "memory" is no longer an MCP server: recall_memory is a built-in tool gated by
+# the Settings Memory toggle (memory_enabled), so a saved "memory" selection is dropped.
+_MCP_REMOVED = {"memory"}
+
+
+def _normalize_mcp_list(value: object) -> list[str]:
+    """Drop removed MCPs (e.g. the old 'memory' server) from a saved selection."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, str):
+            continue
+        name = item.strip()
+        if not name or name in seen or name.lower() in _MCP_REMOVED:
+            continue
+        seen.add(name)
+        out.append(name)
+    return out
+
+
 def get_initial_tool_defaults() -> tuple[list[str], list[str]]:
     favorite_tools = load_favorite_tools()
     default_skills = favorite_tools.get("SKILL") or []
