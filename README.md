@@ -51,7 +51,7 @@ flowchart TB
   subgraph MCPLocal["MCP servers stdio subprocess same container"]
     TV["tavily web search"]
     KB["knowledge base RAG retrieve"]
-    AD["aws documentation uvx"]
+    AD["aws-document uvx"]
     TI["trade info stock trend"]
     WF["web_fetch npx"]
   end
@@ -99,7 +99,7 @@ flowchart TB
 | MCP (로컬 stdio / 원격) | `mcp_config.py`, `mcp_server_*.py`, aws-tavily Runtime | stdio subprocess 또는 AgentCore 원격 MCP |
 | Web UI | 루트 `Dockerfile` → ECS | FastAPI + React SPA. Agent 추론은 AgentCore에서 수행 |
 
-UI에서 MCP는 `application/mcp.list` 기준으로 `knowledge base`, `aws documentation`, `trade info`, `web_fetch`, `tavily`, `aws-tavily`, `korea_weather` 등을 선택합니다. Skill은 `application/skills.list`에서 `docx`, `pptx`, `xlsx`, `skill-creator` 등을 별도로 선택합니다. UI는 `agentcore_client.run_agent`로 AgentCore Runtime에 직접 요청합니다.
+UI에서 MCP는 `application/mcp.list` 기준으로 `knowledge base`, `aws-document`, `trade info`, `web_fetch`, `tavily`, `aws-tavily`, `korea_weather` 등을 선택합니다. Skill은 `application/skills.list`에서 `docx`, `pptx`, `xlsx`, `skill-creator` 등을 별도로 선택합니다. UI는 `agentcore_client.run_agent`로 AgentCore Runtime에 직접 요청합니다.
 
 ### 네트워크 설정
 
@@ -153,7 +153,7 @@ Endpoint 는 private subnet 에 배치되며, ECS security group 과 Agent Runti
 | **aws-tavily MCP** | 별도 AgentCore Runtime 이 **us-east-1** 에 있음. us-west-2 VPC Endpoint 로는 **다른 리전 Runtime HTTPS** 에 도달 불가 |
 | **aws-tavily Runtime ARN 조회** | [runtime_agent/langgraph/mcp_config.py](./runtime_agent/langgraph/mcp_config.py) 가 `bedrock-agentcore-control` **us-west-2** API 호출 (`list_agent_runtimes`) |
 | **Web_fetch MCP** | `npx -y mcp-server-fetch-typescript` 가 **npm registry** (`registry.npmjs.org`) 접속 필요 |
-| **aws documentation MCP** | `uvx awslabs.aws-documentation-mcp-server` 가 PyPI 접속 필요 |
+| **aws-document MCP** | `uvx awslabs.aws-documentation-mcp-server` 가 PyPI 접속 필요 |
 | **외부 URL fetch** | web_fetch·일반 HTTP 도구가 public 인터넷 대상에 접근 |
 
 채팅 UI 기본 MCP 가 `['web_fetch', 'aws-tavily']` 이므로, **NAT 없이** 배포하면 MCP 초기화 단계에서 요청이 멈춘 것처럼 보일 수 있습니다. MCP 없이 동작 확인 시 payload 에 `mcp_servers: []` 를 사용할 수 있습니다.
