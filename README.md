@@ -2460,7 +2460,7 @@ Guardrail 동작시 결과는 아래와 같습니다.
 flowchart LR
   UI["Sidebar memory_enabled"] --> Client["agentcore_client.run_agent"]
   Client --> Runtime["agent.py"]
-  Runtime -->|"memory MCP"| Recall["mcp_server_memory.recall_memory"]
+  Runtime -->|"in-process tool"| Recall["memory_tool.recall_memory"]
   Runtime -->|"응답 후"| Save["chat.save_to_memory"]
   Save --> STM["create_event USER/ASSISTANT"]
   STM --> LTM["customMemoryStrategy 추출"]
@@ -2574,9 +2574,8 @@ memory_id (예: power_runtime-…)
 
 | 파일 | 역할 |
 |------|------|
-| [mcp_server_memory.py](./runtime_agent/langgraph/mcp_server_memory.py) | FastMCP 도구 `recall_memory` (stdio) |
+| [memory_tool.py](./runtime_agent/langgraph/memory_tool.py) | 내장 `recall_memory` 도구 (MCP 아님) |
 | [mcp_memory.py](./runtime_agent/langgraph/mcp_memory.py) | `retrieve` / `list` / `get` → Bedrock AgentCore Data Plane |
-| [mcp_config.py](./runtime_agent/langgraph/mcp_config.py) | `mcp_type == "memory"` → `mcp_server_memory.py` |
 | [mcp.list](./runtime_agent/langgraph/mcp.list) | UI에서 선택 가능한 MCP에 `memory` 포함 |
 
 `create_agent()`는 memory MCP 프로세스 env에 `AGENTCORE_USER_ID`를 넣어 사용자 격리합니다. `memory_enabled`이면 UI에서 MCP를 고르지 않아도 Runtime이 `memory` MCP를 자동 첨부합니다.
