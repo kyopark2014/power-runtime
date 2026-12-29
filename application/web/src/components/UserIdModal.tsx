@@ -1,6 +1,7 @@
 import { FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { formatBrandTitle } from "../formatBrandTitle";
+import { BrandTitle } from "./BrandTitle";
 
 interface Props {
   onSubmit: (userId: string) => void;
@@ -22,7 +23,9 @@ export function UserIdModal({ onSubmit, error, projectName }: Props) {
     <div className="auth-screen">
       <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="user-id-title">
         <form className="modal" onSubmit={handleSubmit}>
-          <h2 id="user-id-title">{title}</h2>
+          <h2 id="user-id-title" aria-label={title}>
+            <BrandTitle title={title} />
+          </h2>
           <p>시작하려면 User ID를 입력하세요.</p>
           {error && <p className="modal-error">{error}</p>}
           <input name="user_id" placeholder="예: user01" autoFocus required />
